@@ -28,7 +28,7 @@
     "@tscircuit/ngspice-spice-engine": "^0.0.19",
     "sharp": "0.32.6",
     "tsci-agent": "0.1.11",
-    "tscircuit": "0.0.2110",
+    "tscircuit": "0.0.2211",
     "typescript": "^5.9.3"
   },
   "devDependencies": {
