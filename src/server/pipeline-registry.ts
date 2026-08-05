@@ -13,20 +13,20 @@ export function isRegisteredPipelineId(value: string): value is RegisteredPipeli
   return value in PIPELINE_REGISTRY
 }
 
-export function getRegisteredPipeline(pipeline_id: string) {
-  if (!isRegisteredPipelineId(pipeline_id)) {
+export function getRegisteredPipeline(pipelineId: string) {
+  if (!isRegisteredPipelineId(pipelineId)) {
     throw new Error(
-      `Unknown pipeline ${pipeline_id}. Expected one of: ${Object.keys(PIPELINE_REGISTRY).join(", ")}`,
+      `Unknown pipeline ${pipelineId}. Expected one of: ${Object.keys(PIPELINE_REGISTRY).join(", ")}`,
     )
   }
-  return PIPELINE_REGISTRY[pipeline_id]
+  return PIPELINE_REGISTRY[pipelineId]
 }
 
 export const PIPELINE_TASK_CATALOG = Object.freeze(
-  Object.entries(PIPELINE_REGISTRY).map(([pipeline_id, definition]) => ({
-    pipeline_id: pipeline_id as RegisteredPipelineId,
+  Object.entries(PIPELINE_REGISTRY).map(([pipelineId, definition]) => ({
+    pipeline_id: pipelineId as RegisteredPipelineId,
     tasks: Object.freeze(
-      definition.stages.map(({ id, depends_on }) => ({ id, depends_on: [...depends_on] })),
+      definition.stages.map(({ id, depends_on: dependsOn }) => ({ id, depends_on: [...dependsOn] })),
     ),
   })),
 )

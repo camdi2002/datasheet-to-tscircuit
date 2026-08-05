@@ -8,19 +8,19 @@ import { loadPipelineTaskInput } from "@/server/pipeline"
 import type { PipelineReplaySummary } from "@/server/pipeline-replay"
 import type { PipelineTaskInputEnvelope } from "@/shared/pipeline-types"
 
-const repository_root = resolve(import.meta.dir, "..")
+const repositoryRoot = resolve(import.meta.dir, "..")
 
 test("the CLI catalog exposes every independently runnable task", async () => {
   const result = (await runDebugCli(["catalog"])) as {
     pipelines: Array<{ pipeline_id: string; tasks: Array<{ id: string; depends_on: string[] }> }>
   }
-  expect(result.pipelines.map(({ pipeline_id }) => pipeline_id)).toEqual([
+  expect(result.pipelines.map(({ pipeline_id: pipelineId }) => pipelineId)).toEqual([
     "component_generation",
     "typical_application",
     "spice_generation",
   ])
   expect(
-    result.pipelines.find(({ pipeline_id }) => pipeline_id === "spice_generation")?.tasks,
+    result.pipelines.find(({ pipeline_id: pipelineId }) => pipelineId === "spice_generation")?.tasks,
   ).toContainEqual({
     id: "run_simulations",
     depends_on: ["create_simulation_tsx"],
@@ -28,14 +28,14 @@ test("the CLI catalog exposes every independently runnable task", async () => {
 })
 
 test("standalone and old-job task commands replay without changing the source job", async () => {
-  const temporary_root = await mkdtemp(join(tmpdir(), "pipeline-task-replay-"))
-  const source_job_dir = join(temporary_root, ".runtime", "jobs", "replay-job")
-  const output_dir = join(temporary_root, "output")
-  const old_job_output_dir = join(temporary_root, "old-job-output")
+  const temporaryRoot = await mkdtemp(join(tmpdir(), "pipeline-task-replay-"))
+  const sourceJobDir = join(temporaryRoot, ".runtime", "jobs", "replay-job")
+  const outputDir = join(temporaryRoot, "output")
+  const oldJobOutputDir = join(temporaryRoot, "old-job-output")
   const store = new JobStore()
   try {
-    await Bun.write(join(source_job_dir, "datasheet.pdf"), "%PDF-1.4\nreplay fixture\n%%EOF\n")
-    store.createJob({ job_id: "replay-job", job_dir: source_job_dir, file_name: "fixture.pdf" })
+    await Bun.write(join(sourceJobDir, "datasheet.pdf"), "%PDF-1.4\nreplay fixture\n%%EOF\n")
+    store.createJob({ job_id: "replay-job", job_dir: sourceJobDir, file_name: "fixture.pdf" })
     const envelope: PipelineTaskInputEnvelope = {
       version: 1,
       kind: "pipeline_task_input",
@@ -44,7 +44,7 @@ test("standalone and old-job task commands replay without changing the source jo
       run_id: "original-run",
       execution_context: {
         job_id: "replay-job",
-        job_dir: source_job_dir,
+        job_dir: sourceJobDir,
         use_openai: false,
         invocation_id: "original-invocation",
       },
@@ -52,10 +52,10 @@ test("standalone and old-job task commands replay without changing the source jo
       dependency_statuses: {},
       dependency_outputs: {},
     }
-    const retained_debug_ref = "runs/component_generation/original/.pipeline/stages/01-prepare"
-    const retained_input_path = join(source_job_dir, retained_debug_ref, "input.json")
-    await mkdir(resolve(retained_input_path, ".."), { recursive: true })
-    await writeFile(retained_input_path, `${JSON.stringify(envelope, null, 2)}\n`, "utf8")
+    const retainedDebugRef = "runs/component_generation/original/.pipeline/stages/01-prepare"
+    const retainedInputPath = join(sourceJobDir, retainedDebugRef, "input.json")
+    await mkdir(resolve(retainedInputPath, ".."), { recursive: true })
+    await writeFile(retainedInputPath, `${JSON.stringify(envelope, null, 2)}\n`, "utf8")
     store.updateJob("replay-job", {
       display_status: "complete",
       is_complete: true,
@@ -69,42 +69,42 @@ test("standalone and old-job task commands replay without changing the source jo
           prepare: {
             stage_id: "prepare",
             status: "completed",
-            debug_ref: retained_debug_ref,
+            debug_ref: retainedDebugRef,
           },
         },
       },
     })
-    const source_checkpoint_before = await readFile(join(source_job_dir, "job.json"), "utf8")
+    const sourceCheckpointBefore = await readFile(join(sourceJobDir, "job.json"), "utf8")
 
-    const inspection = (await runDebugCli(["task", "inspect", "--input", retained_input_path])) as {
+    const inspection = (await runDebugCli(["task", "inspect", "--input", retainedInputPath])) as {
       envelope: PipelineTaskInputEnvelope
       referenced_paths: Array<{ path: string; exists: boolean }>
     }
     expect(inspection.envelope.task_id).toBe("prepare")
-    expect(inspection.referenced_paths).toContainEqual({ path: source_job_dir, exists: true })
+    expect(inspection.referenced_paths).toContainEqual({ path: sourceJobDir, exists: true })
 
     const summary = (await runDebugCli([
       "task",
       "run",
       "--input",
-      retained_input_path,
+      retainedInputPath,
       "--root",
-      repository_root,
+      repositoryRoot,
       "--output",
-      output_dir,
+      outputDir,
     ])) as PipelineReplaySummary
 
     expect(summary.status).toBe("completed")
-    expect(summary.workspace_dir).not.toBe(source_job_dir)
-    expect(await readFile(join(source_job_dir, "job.json"), "utf8")).toBe(source_checkpoint_before)
+    expect(summary.workspace_dir).not.toBe(sourceJobDir)
+    expect(await readFile(join(sourceJobDir, "job.json"), "utf8")).toBe(sourceCheckpointBefore)
     expect(await Bun.file(join(summary.workspace_dir, "provenance.json")).exists()).toBe(true)
-    const replay_input = await loadPipelineTaskInput(
+    const replayInput = await loadPipelineTaskInput(
       join(summary.pipeline_dir, "stages", "01-prepare", "input.json"),
     )
-    expect(replay_input.execution_context.job_dir).toBe(summary.workspace_dir)
-    expect(replay_input.execution_context.invocation_id).toBe(summary.replay_id)
+    expect(replayInput.execution_context.job_dir).toBe(summary.workspace_dir)
+    expect(replayInput.execution_context.invocation_id).toBe(summary.replay_id)
 
-    const old_job_summary = (await runDebugCli([
+    const oldJobSummary = (await runDebugCli([
       "job",
       "replay",
       "replay-job",
@@ -113,14 +113,14 @@ test("standalone and old-job task commands replay without changing the source jo
       "--task",
       "prepare",
       "--root",
-      temporary_root,
+      temporaryRoot,
       "--output",
-      old_job_output_dir,
+      oldJobOutputDir,
     ])) as { status: string; workspace_dir: string }
-    expect(old_job_summary.status).toBe("completed")
-    expect(old_job_summary.workspace_dir).not.toBe(source_job_dir)
-    expect(await readFile(join(source_job_dir, "job.json"), "utf8")).toBe(source_checkpoint_before)
+    expect(oldJobSummary.status).toBe("completed")
+    expect(oldJobSummary.workspace_dir).not.toBe(sourceJobDir)
+    expect(await readFile(join(sourceJobDir, "job.json"), "utf8")).toBe(sourceCheckpointBefore)
   } finally {
-    await rm(temporary_root, { recursive: true, force: true })
+    await rm(temporaryRoot, { recursive: true, force: true })
   }
 })

@@ -8,16 +8,25 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
-function isJsonValue(value: unknown, depth = 0): value is PipelineJsonValue {
+function isJsonValueAtDepth({ value, depth = 0 }: { value: unknown; depth?: number }): boolean {
   if (depth > 64) return false
   if (value === null || typeof value === "string" || typeof value === "boolean") return true
   if (typeof value === "number") return Number.isFinite(value)
   if (Array.isArray(value)) {
-    return value.length <= 4_096 && value.every((entry) => isJsonValue(entry, depth + 1))
+    return (
+      value.length <= 4_096 && value.every((entry) => isJsonValueAtDepth({ value: entry, depth: depth + 1 }))
+    )
   }
   if (!isRecord(value)) return false
   const entries = Object.values(value)
-  return entries.length <= 4_096 && entries.every((entry) => isJsonValue(entry, depth + 1))
+  return (
+    entries.length <= 4_096 &&
+    entries.every((entry) => isJsonValueAtDepth({ value: entry, depth: depth + 1 }))
+  )
+}
+
+function isJsonValue(value: unknown): value is PipelineJsonValue {
+  return isJsonValueAtDepth({ value })
 }
 
 function stringRecord(value: unknown): value is Record<string, string> {
@@ -64,8 +73,8 @@ export function parsePipelineTaskInput(value: unknown): PipelineTaskInputEnvelop
 }
 
 export async function loadPipelineTaskInput(path: string): Promise<PipelineTaskInputEnvelope> {
-  const input_stat = await lstat(path)
-  if (input_stat.isSymbolicLink() || !input_stat.isFile() || input_stat.size > MAX_TASK_INPUT_BYTES) {
+  const inputStat = await lstat(path)
+  if (inputStat.isSymbolicLink() || !inputStat.isFile() || inputStat.size > MAX_TASK_INPUT_BYTES) {
     throw new PipelineError({
       code: "invalid_task_input_file",
       message: `Task input must be a regular JSON file no larger than ${MAX_TASK_INPUT_BYTES} bytes`,

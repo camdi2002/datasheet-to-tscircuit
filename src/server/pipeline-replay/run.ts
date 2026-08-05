@@ -33,19 +33,37 @@ import { createReplayWorkspace } from "./workspace"
 
 export type ReplayMode = "pipeline" | "task" | "from_task"
 
-function requiredString(record: Readonly<Record<string, PipelineJsonValue>>, key: string): string {
+function requiredString({
+  record,
+  key,
+}: {
+  record: Readonly<Record<string, PipelineJsonValue>>
+  key: string
+}): string {
   const value = record[key]
   if (typeof value !== "string" || !value.trim()) throw new Error(`Task context requires ${key}`)
   return value
 }
 
-function requiredBoolean(record: Readonly<Record<string, PipelineJsonValue>>, key: string): boolean {
+function requiredBoolean({
+  record,
+  key,
+}: {
+  record: Readonly<Record<string, PipelineJsonValue>>
+  key: string
+}): boolean {
   const value = record[key]
   if (typeof value !== "boolean") throw new Error(`Task context requires boolean ${key}`)
   return value
 }
 
-function requiredNumber(record: Readonly<Record<string, PipelineJsonValue>>, key: string): number {
+function requiredNumber({
+  record,
+  key,
+}: {
+  record: Readonly<Record<string, PipelineJsonValue>>
+  key: string
+}): number {
   const value = record[key]
   if (typeof value !== "number" || !Number.isFinite(value)) {
     throw new Error(`Task context requires numeric ${key}`)
@@ -54,25 +72,27 @@ function requiredNumber(record: Readonly<Record<string, PipelineJsonValue>>, key
 }
 
 function componentContext(record: Readonly<Record<string, PipelineJsonValue>>): ComponentPipelineContext {
-  const additional_instructions = record.additional_instructions
+  const additionalInstructions = record.additional_instructions
   return {
-    job_id: requiredString(record, "job_id"),
-    job_dir: requiredString(record, "job_dir"),
-    use_openai: requiredBoolean(record, "use_openai"),
-    invocation_id: requiredString(record, "invocation_id"),
-    ...(typeof additional_instructions === "string" ? { additional_instructions } : {}),
+    job_id: requiredString({ record, key: "job_id" }),
+    job_dir: requiredString({ record, key: "job_dir" }),
+    use_openai: requiredBoolean({ record, key: "use_openai" }),
+    invocation_id: requiredString({ record, key: "invocation_id" }),
+    ...(typeof additionalInstructions === "string"
+      ? { additional_instructions: additionalInstructions }
+      : {}),
   }
 }
 
 function modelContext(record: Readonly<Record<string, PipelineJsonValue>>): ModelPipelineContext {
   return {
-    model_run_id: requiredString(record, "model_run_id"),
-    job_id: requiredString(record, "job_id"),
-    job_dir: requiredString(record, "job_dir"),
-    model_dir: requiredString(record, "model_dir"),
-    use_openai: requiredBoolean(record, "use_openai"),
-    max_repair_attempts: requiredNumber(record, "max_repair_attempts"),
-    invocation_id: requiredString(record, "invocation_id"),
+    model_run_id: requiredString({ record, key: "model_run_id" }),
+    job_id: requiredString({ record, key: "job_id" }),
+    job_dir: requiredString({ record, key: "job_dir" }),
+    model_dir: requiredString({ record, key: "model_dir" }),
+    use_openai: requiredBoolean({ record, key: "use_openai" }),
+    max_repair_attempts: requiredNumber({ record, key: "max_repair_attempts" }),
+    invocation_id: requiredString({ record, key: "invocation_id" }),
   }
 }
 
@@ -83,25 +103,28 @@ function executionTarget<
 >(input: {
   definition: PipelineDefinition<Outputs, Context, Services>
   mode: ReplayMode
-  task_id?: string
-  dependency_outputs: Readonly<Record<string, PipelineJsonValue>>
+  taskId?: string
+  dependencyOutputs: Readonly<Record<string, PipelineJsonValue>>
 }): PipelineExecutionTarget<Outputs> {
   if (input.mode === "pipeline") return { mode: "pipeline" }
-  const task = input.definition.stages.find(({ id }) => id === input.task_id)
-  if (!task) throw new Error(`Pipeline ${input.definition.pipeline_id} has no task ${input.task_id}`)
+  const task = input.definition.stages.find(({ id }) => id === input.taskId)
+  if (!task) throw new Error(`Pipeline ${input.definition.pipeline_id} has no task ${input.taskId}`)
   return {
     mode: input.mode === "task" ? "stage" : "from_stage",
     stage_id: task.id,
-    dependency_outputs: input.dependency_outputs,
+    dependency_outputs: input.dependencyOutputs,
   }
 }
 
-function taskResult<Outputs extends PipelineOutputMap>(
-  result: PipelineRunResult<Outputs>,
-  task_id: string | undefined,
-) {
-  if (!task_id) return undefined
-  return result.stage_results[task_id]
+function taskResult<Outputs extends PipelineOutputMap>({
+  result,
+  taskId,
+}: {
+  result: PipelineRunResult<Outputs>
+  taskId: string | undefined
+}) {
+  if (!taskId) return undefined
+  return result.stage_results[taskId]
 }
 
 export interface PipelineReplaySummary {
@@ -122,55 +145,69 @@ export interface PipelineReplaySummary {
 }
 
 export async function runPipelineReplay(input: {
-  root_dir: string
+  rootDir: string
   envelope: PipelineTaskInputEnvelope
   mode: ReplayMode
-  task_id?: string
-  output_dir?: string
+  taskId?: string
+  outputDir?: string
 }): Promise<PipelineReplaySummary> {
-  if (input.mode !== "pipeline" && !input.task_id) throw new Error(`${input.mode} replay requires a task id`)
+  if (input.mode !== "pipeline" && !input.taskId) throw new Error(`${input.mode} replay requires a task id`)
   const replay = await createReplayWorkspace({
-    root_dir: input.root_dir,
+    rootDir: input.rootDir,
     envelope: input.envelope,
-    output_dir: input.output_dir,
+    outputDir: input.outputDir,
   })
-  const job_store = new JobStore()
-  const model_run_store = new ModelRunStore()
-  await restorePersistedJobs({ jobs_root: replay.jobs_root, job_store, model_run_store })
-  const job_id = requiredString(replay.context, "job_id")
-  if (!job_store.getJob(job_id)) throw new Error(`Replay workspace could not restore job ${job_id}`)
+  const jobStore = new JobStore()
+  const modelRunStore = new ModelRunStore()
+  await restorePersistedJobs({
+    jobs_root: replay.jobsRoot,
+    job_store: jobStore,
+    model_run_store: modelRunStore,
+  })
+  const jobId = requiredString({ record: replay.context, key: "job_id" })
+  if (!jobStore.getJob(jobId)) throw new Error(`Replay workspace could not restore job ${jobId}`)
 
-  const process_runner = new BunProcessRunner()
-  const agent_client = new TsciAgentClient({
-    process_runner,
-    agent_bin: process.env.TSCI_AGENT_BIN ?? join(input.root_dir, "node_modules", ".bin", "tsci-agent"),
+  const processRunner = new BunProcessRunner()
+  const agentClient = new TsciAgentClient({
+    process_runner: processRunner,
+    agent_bin: process.env.TSCI_AGENT_BIN ?? join(input.rootDir, "node_modules", ".bin", "tsci-agent"),
   })
-  const tsci_bin = process.env.TSCI_BIN ?? join(input.root_dir, "node_modules", ".bin", "tsci")
-  const run_dir = join(replay.execution_dir, "run")
-  await mkdir(run_dir, { recursive: true })
+  const tsciBin = process.env.TSCI_BIN ?? join(input.rootDir, "node_modules", ".bin", "tsci")
+  const runDir = join(replay.executionDir, "run")
+  await mkdir(runDir, { recursive: true })
 
   let result: PipelineRunResult<PipelineOutputMap>
   if (input.envelope.pipeline_id === "component_generation") {
-    const services: ComponentPipelineServices = { job_store, agent_client, process_runner, tsci_bin }
+    const services: ComponentPipelineServices = {
+      job_store: jobStore,
+      agent_client: agentClient,
+      process_runner: processRunner,
+      tsci_bin: tsciBin,
+    }
     result = (await runPipeline({
       definition: COMPONENT_PIPELINE,
-      run_id: replay.replay_id,
-      workspace_dir: run_dir,
+      run_id: replay.replayId,
+      workspace_dir: runDir,
       context: componentContext(replay.context),
       services,
       target: executionTarget<ComponentPipelineOutputs, ComponentPipelineContext, ComponentPipelineServices>({
         definition: COMPONENT_PIPELINE,
         mode: input.mode,
-        task_id: input.task_id,
-        dependency_outputs: replay.dependency_outputs,
+        taskId: input.taskId,
+        dependencyOutputs: replay.dependencyOutputs,
       }),
     })) as PipelineRunResult<PipelineOutputMap>
   } else if (input.envelope.pipeline_id === "typical_application") {
-    const services: ComponentPipelineServices = { job_store, agent_client, process_runner, tsci_bin }
+    const services: ComponentPipelineServices = {
+      job_store: jobStore,
+      agent_client: agentClient,
+      process_runner: processRunner,
+      tsci_bin: tsciBin,
+    }
     result = (await runPipeline({
       definition: APPLICATION_PIPELINE,
-      run_id: replay.replay_id,
-      workspace_dir: run_dir,
+      run_id: replay.replayId,
+      workspace_dir: runDir,
       context: componentContext(replay.context),
       services,
       target: executionTarget<
@@ -180,55 +217,55 @@ export async function runPipelineReplay(input: {
       >({
         definition: APPLICATION_PIPELINE,
         mode: input.mode,
-        task_id: input.task_id,
-        dependency_outputs: replay.dependency_outputs,
+        taskId: input.taskId,
+        dependencyOutputs: replay.dependencyOutputs,
       }),
     })) as PipelineRunResult<PipelineOutputMap>
   } else if (input.envelope.pipeline_id === "spice_generation") {
     const services: ModelPipelineServices = {
-      job_store,
-      model_run_store,
-      agent_client,
-      process_runner,
+      job_store: jobStore,
+      model_run_store: modelRunStore,
+      agent_client: agentClient,
+      process_runner: processRunner,
       strategy_registry: new ModelStrategyRegistry(),
-      tsci_bin,
+      tsci_bin: tsciBin,
       ngspice_bin: process.env.NGSPICE_BIN?.trim() || "ngspice",
       ngspice_executor: executeLocalNgspice,
     }
     result = (await runPipeline({
       definition: MODEL_PIPELINE,
-      run_id: replay.replay_id,
-      workspace_dir: run_dir,
+      run_id: replay.replayId,
+      workspace_dir: runDir,
       context: modelContext(replay.context),
       services,
       target: executionTarget<ModelPipelineOutputs, ModelPipelineContext, ModelPipelineServices>({
         definition: MODEL_PIPELINE,
         mode: input.mode,
-        task_id: input.task_id,
-        dependency_outputs: replay.dependency_outputs,
+        taskId: input.taskId,
+        dependencyOutputs: replay.dependencyOutputs,
       }),
     })) as PipelineRunResult<PipelineOutputMap>
   } else {
     throw new Error(`Unknown pipeline ${input.envelope.pipeline_id}`)
   }
 
-  const summary_path = join(replay.execution_dir, "summary.json")
+  const summaryPath = join(replay.executionDir, "summary.json")
   const summary: PipelineReplaySummary = {
     version: 1,
-    replay_id: replay.replay_id,
+    replay_id: replay.replayId,
     mode: input.mode,
     pipeline_id: input.envelope.pipeline_id,
-    ...(input.task_id ? { task_id: input.task_id } : {}),
+    ...(input.taskId ? { task_id: input.taskId } : {}),
     source_run_id: input.envelope.run_id,
     status: result.status,
-    execution_dir: replay.execution_dir,
-    workspace_dir: replay.job_dir,
+    execution_dir: replay.executionDir,
+    workspace_dir: replay.jobDir,
     pipeline_dir: result.pipeline_dir,
     events_path: result.events_path,
-    summary_path,
+    summary_path: summaryPath,
     stage_results: result.stage_results,
-    ...(input.task_id ? { selected_task_result: taskResult(result, input.task_id) } : {}),
+    ...(input.taskId ? { selected_task_result: taskResult({ result, taskId: input.taskId }) } : {}),
   }
-  await writeFile(summary_path, `${JSON.stringify(summary, null, 2)}\n`, "utf8")
+  await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, "utf8")
   return summary
 }

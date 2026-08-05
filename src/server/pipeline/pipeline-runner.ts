@@ -467,7 +467,7 @@ export const runPipeline = async <
     })
   }
   const signal = options.signal ?? new AbortController().signal
-  const execution_context = serializeExecutionContext(options.context)
+  const executionContext = serializeExecutionContext(options.context)
   const pipeline_dir = join(options.workspace_dir, ".pipeline")
   const events_path = join(pipeline_dir, "events.ndjson")
   const observer_errors_path = join(pipeline_dir, "observer-errors.ndjson")
@@ -610,7 +610,7 @@ export const runPipeline = async <
         pipeline_id: options.definition.pipeline_id,
         task_id: stage.id,
         run_id: options.run_id,
-        execution_context,
+        execution_context: executionContext,
         depends_on: [...stage.depends_on],
         dependency_statuses: {},
         dependency_outputs: {},
@@ -635,7 +635,7 @@ export const runPipeline = async <
       pipeline_id: options.definition.pipeline_id,
       task_id: stage.id,
       run_id: options.run_id,
-      execution_context,
+      execution_context: executionContext,
       depends_on: [...stage.depends_on],
       dependency_statuses: dependency_state.dependency_statuses,
       dependency_outputs: dependency_state.dependency_outputs,
