@@ -193,6 +193,15 @@ test("an isolated stage runs only from its explicit persisted-style input", asyn
       join(workspace_dir, ".pipeline", "stages", "02-normalize_text", "input.json"),
     ).json()
     expect(input).toMatchObject({
+      version: 1,
+      kind: "pipeline_task_input",
+      pipeline_id: "basic_generation",
+      task_id: "normalize_text",
+      run_id: "isolated_normalize",
+      execution_context: {
+        source_text: "must not be read",
+        artifact_path: join(workspace_dir, "unused.txt"),
+      },
       dependency_statuses: { read_source: "provided" },
       dependency_outputs: { read_source: { text: "  isolated input  " } },
     })

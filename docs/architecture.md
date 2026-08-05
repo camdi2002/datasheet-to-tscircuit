@@ -28,6 +28,10 @@ The new backend is split into small, directional layers:
   diagnostics, metrics, and artifact metadata shared with the browser.
 - `src/server/pipeline` validates definitions and executes stages. It has no
   component, model, agent, tscircuit, or ngspice policy.
+- `src/server/pipeline-replay` clones retained jobs and executes a task,
+  pipeline suffix, or full pipeline without modifying historical state.
+- `src/cli/pipeline-debug.ts` exposes the same contracts as machine-readable
+  local commands for developers and coding agents.
 - `src/server/component-workflow` owns separate component and
   typical-application registries and their orchestration.
 - `src/server/model-workflow` owns the SPICE registry and model-specific
@@ -135,8 +139,12 @@ trace:
 ```
 
 `events.ndjson` is an append-only, sequenced timeline. A stage's `input.json`
-records dependency states and completed dependency outputs. `output.json`
-contains its terminal result, diagnostics, and SHA-256 artifact records;
+is a versioned `pipeline_task_input` envelope recording its pipeline/task
+identity, source run, complete JSON execution context, dependency states, and
+completed dependency outputs. Runtime services such as credentials, process
+launchers, and installed simulator binaries are intentionally not workflow
+state and remain injected by the local runtime. `output.json` contains its
+terminal result, diagnostics, and SHA-256 artifact records;
 `error.json` contains the structured failure when present; and `metrics.json`
 contains timing, counts, and stage metrics.
 
@@ -151,6 +159,26 @@ event. Each current log and its single `.1` archive are capped at 2 MiB, one
 event is capped at 256 KiB with an explicit truncation marker, and live stores
 retain the latest 500 events. The pipeline trace is the authoritative
 state-machine record.
+
+### Local task and pipeline replay
+
+The local debugger treats each stage as an independently addressable task. The
+pipeline is only an ordered composition that passes a completed output into the
+next task. `bun run debug -- task run --input <input.json>` selects exactly one
+task and validates that the supplied dependency keys match its registry
+contract. `pipeline run` starts at the first registered task, while `job replay`
+locates retained inputs by job, pipeline, and task ID and supports exact-task,
+suffix, and whole-pipeline modes.
+
+Replay is non-destructive by default. The runtime creates a fresh directory,
+copies the retained job while excluding earlier `runs` histories, rejects
+symbolic links, rewrites every job-local path in the context and dependency
+payload to the clone, restores private stores from the cloned checkpoints, and
+then invokes the ordinary production stage definitions. The replay directory
+contains a stable `summary.json`, a new event stream, task bundles, cloned
+canonical outputs, and immutable artifact snapshots. This gives a local AI the
+same inputs, failures, graphs, and generated files as the UI without granting
+it an alternate workflow implementation.
 
 ## Component and typical-application pipelines
 
