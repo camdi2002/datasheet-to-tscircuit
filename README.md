@@ -9,7 +9,8 @@ public-pin voltage waveform plotted against elapsed time. Static tables, DC
 curves, operating points, and current-only plots remain visible as documented
 specifications but are not presented as simulations.
 
-The backend is organized as two explicit typed pipelines. AI agents work in
+The backend is organized as three explicit typed pipelines: component
+generation, typical-application generation, and SPICE generation. AI agents work in
 isolated temporary directories and propose narrowly scoped artifacts. The
 server parses those artifacts, runs deterministic tscircuit and ngspice checks,
 and promotes only validated canonical artifacts. The existing UI remains the
@@ -92,8 +93,11 @@ bun run test:docker
 
 ## Debug a run
 
-Start with the streamed logs in the UI; both component and model panels expose
-their typed execution traces. The durable files under
+Start with the streamed logs in the UI. The Component, Typical application, and
+SPICE debug buttons expose each typed execution trace and can run one step, run
+from a selected step, or rerun a whole pipeline. A single-step rerun receives
+the exact dependency payload retained in that step's `input.json`; it does not
+execute another step. The durable files under
 `.runtime/jobs/<job-id>` are the source of truth after a restart:
 
 - `agent.log`/`agent.log.1` and `job.json` contain the bounded component NDJSON
@@ -101,8 +105,13 @@ their typed execution traces. The durable files under
 - `spice/model-agent.log`/`spice/model-agent.log.1` and
   `spice/model-run.json` contain the bounded model NDJSON logs and atomically
   replaced checkpoint. Public stores keep only the latest 500 log events.
-- `runs/<invocation-id>/.pipeline/events.ndjson` is the component event stream.
-- `spice/runs/<invocation-id>/.pipeline/events.ndjson` is the model event stream.
+- `runs/component_generation/<invocation-id>/.pipeline/events.ndjson` is the
+  component event stream.
+- `runs/typical_application/<invocation-id>/.pipeline/events.ndjson` is the
+  typical-application event stream.
+- `spice/runs/<invocation-id>/.pipeline/events.ndjson` is the normal SPICE event
+  stream; debugger invocations are grouped under
+  `spice/runs/spice_generation/`.
 - Each `.pipeline/stages/<number>-<stage-id>` directory contains `input.json`,
   `output.json`, `error.json`, `metrics.json`, and immutable copies of declared
   artifacts under `artifacts/`.

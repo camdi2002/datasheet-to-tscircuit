@@ -204,6 +204,23 @@ export interface PipelineDefinition<
   readonly stages: readonly RegisteredPipelineStage<Outputs, Context, Services>[]
 }
 
+export type PipelineExecutionTarget<Outputs extends PipelineOutputMap> =
+  | {
+      readonly mode: "pipeline"
+    }
+  | {
+      /** Execute exactly one stage with an explicit, persisted dependency input. */
+      readonly mode: "stage"
+      readonly stage_id: keyof Outputs & string
+      readonly dependency_outputs: Readonly<Record<string, PipelineJsonValue>>
+    }
+  | {
+      /** Execute the selected stage and every stage after it. */
+      readonly mode: "from_stage"
+      readonly stage_id: keyof Outputs & string
+      readonly dependency_outputs: Readonly<Record<string, PipelineJsonValue>>
+    }
+
 interface PipelineEventBase {
   readonly run_id: string
   readonly pipeline_id: string
