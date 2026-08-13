@@ -8,3 +8,6 @@ bun.lockb
 *.log
 .tscircuit/cache
 /tmp/
+/api/server.js
+.vercel
+.env*

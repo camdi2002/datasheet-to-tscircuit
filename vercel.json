@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "vite",
+  "bunVersion": "1.x",
+  "buildCommand": "bun run build:vercel",
+  "outputDirectory": "dist",
+  "functions": {
+    "api/server.js": {
+      "includeFiles": ".runtime/jobs.zip",
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/api/health", "destination": "/api/health" },
+    { "source": "/api/:path*", "destination": "/api/server" },
+    { "source": "/:path*", "destination": "/index.html" }
+  ]
+}

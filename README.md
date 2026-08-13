@@ -70,6 +70,22 @@ bun run dev
 Open <http://localhost:5173>. Vite proxies `/api` to the Bun API at
 <http://localhost:3000>.
 
+## Deploy a read-only snapshot to Vercel
+
+Vercel deployments serve the Vite frontend and a read-only Bun Function backed
+by a bundled runtime snapshot. Prepare the archive and deploy it with:
+
+```bash
+bun run prepare:vercel-runtime -- /path/to/jobs.zip
+bun run deploy:vercel
+```
+
+The archive must contain a top-level `jobs/` directory. The preparation command
+copies it to the ignored `.runtime/jobs.zip`; the Vercel build bundles the API
+into one function and expands the snapshot into `/tmp` on cold start. Snapshot
+deployments allow artifact reads but reject job creation, retries, deletion,
+model generation, and local pipeline runs.
+
 Useful overrides:
 
 - `HOST` and `PORT` change the API bind address and port.
